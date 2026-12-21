@@ -1,7 +1,7 @@
 
-<!DOCTYPE html>
+<! html>
 <html lang="fa" dir="rtl">
-<head>
+<head>DOCTYPE
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MAJNON MUSIC</title>
@@ -108,7 +108,8 @@ async function uploadMusic(){
  if(!file.type.startsWith("audio/")){status("فایل انتخابی صوتی نیست.");return;}
 
  status("در حال آپلود آهنگ...");
- const path=currentUser.id+"/"+Date.now()+"-"+file.name;
+ const extension = file.name.split(".").pop().toLowerCase();
+const path = currentUser.id + "/" + Date.now() + "." + extension;
 
  const {error:uploadError}=await db.storage.from("music").upload(path,file);
  if(uploadError){status("خطای آپلود: "+uploadError.message);return;}
