@@ -2,92 +2,190 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MAJNON MUSIC</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: #090b12;
-      color: #fff;
-      font-family: Tahoma, sans-serif;
-    }
-    header {
-      padding: 28px 18px;
-      text-align: center;
-      background: linear-gradient(135deg,#171b2d,#10111a);
-      border-bottom: 1px solid #292d40;
-    }
-    header h1 {
-      direction: ltr;
-      letter-spacing: 4px;
-      color: #b7a5ff;
-      margin: 0 0 10px;
-    }
-    header p { color: #a7a9b8; margin: 0; }
-    main { max-width: 700px; margin: 25px auto; padding: 15px; }
-    .panel {
-      background: #141725;
-      border: 1px solid #292e43;
-      border-radius: 16px;
-      padding: 18px;
-      margin-bottom: 20px;
-    }
-    h2 { font-size: 18px; color: #c4b8ff; }
-    input, button {
-      width: 100%;
-      padding: 13px;
-      margin-top: 10px;
-      border-radius: 10px;
-      border: 1px solid #343951;
-      font-size: 14px;
-    }
-    input { background: #0c0f19; color: white; }
-    button {
-      background: #8d78e8;
-      color: white;
-      border: 0;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    .song {
-      background: #0c101c;
-      padding: 14px;
-      margin-top: 12px;
-      border-radius: 12px;
-    }
-    .song audio { width: 100%; margin-top: 12px; }
-    .song a { color: #c4b8ff; display: inline-block; margin-top: 10px; }
-    footer { text-align: center; color: #777d91; padding: 25px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAJNON MUSIC</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090b12;color:white;font-family:Tahoma}
+header{text-align:center;padding:30px 12px;background:#15182a;border-bottom:1px solid #292e43}
+h1{direction:ltr;letter-spacing:4px;color:#b9a5ff}
+main{max-width:650px;margin:25px auto;padding:12px}
+.panel{background:#151827;border:1px solid #30344a;border-radius:16px;padding:18px;margin-bottom:18px}
+h2{font-size:18px;color:#c5b7ff}
+input,button{width:100%;padding:13px;margin:7px 0;border-radius:9px;font-size:14px}
+input{background:#0b0e18;color:white;border:1px solid #393e55}
+button{background:#8c76e8;color:white;border:0;font-weight:bold}
+button:disabled{opacity:.5}
+.song{background:#0b0e18;padding:14px;border-radius:12px;margin-top:12px}
+audio{width:100%;margin-top:10px}
+a{color:#c5b7ff}
+#status{color:#c5b7ff;white-space:pre-wrap}
+.hidden{display:none}
+</style>
 </head>
 <body>
-  <header>
-    <h1>MAJNON MUSIC</h1>
-    <p>آرشیو شخصی موسیقی من</p>
-  </header>
 
-  <main>
-    <section class="panel">
-      <h2>افزودن موسیقی</h2>
-      <p>برای ذخیره آنلاین، فایل موسیقی را انتخاب کن.</p>
-      <input id="musicFile" type="file" accept="audio/*">
-      <input id="musicTitle" type="text" placeholder="نام آهنگ">
-      <input id="musicArtist" type="text" placeholder="نام خواننده">
-      <button onclick="alert('اتصال Supabase در مرحله بعد فعال می‌شود.')">
-        افزودن به آرشیو
-      </button>
-    </section>
+<header>
+<h1>MAJNON MUSIC</h1>
+<p>آرشیو شخصی موسیقی من</p>
+</header>
 
-    <section class="panel">
-      <h2>آرشیو موسیقی</h2>
-      <div id="musicList">
-        هنوز آهنگی اضافه نشده است.
-      </div>
-    </section>
-  </main>
+<main>
+<section class="panel" id="authPanel">
+<h2>ورود به حساب</h2>
+<input id="email" type="email" placeholder="ایمیل">
+<input id="password" type="password" placeholder="رمز عبور">
+<button onclick="signUp()">ثبت نام</button>
+<button onclick="signIn()">ورود</button>
+</section>
 
-  <footer>MAJNON MUSIC © 2026</footer>
+<section class="panel hidden" id="musicPanel">
+<h2>افزودن موسیقی</h2>
+<input id="musicFile" type="file" accept="audio/*">
+<input id="musicTitle" placeholder="نام آهنگ">
+<input id="musicArtist" placeholder="نام خواننده">
+<button onclick="uploadMusic()">آپلود و ذخیره آهنگ</button>
+<button onclick="signOut()">خروج از حساب</button>
+</section>
+
+<section class="panel hidden" id="libraryPanel">
+<h2>آرشیو آهنگ‌ها</h2>
+<div id="musicList">در حال بارگذاری...</div>
+</section>
+
+<p id="status"></p>
+</main>
+
+<script>
+const SUPABASE_URL = "https://wcwqhemqjhnvuwwiefyb.supabase.co";
+const SUPABASE_KEY = "sb_publishable_azAdBKPdX0uzNH7gTis4uw_6oQhz4SZ";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let currentUser = null;
+
+function status(message){
+ document.getElementById("status").textContent=message;
+}
+
+async function signUp(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ if(!email||!password){status("ایمیل و رمز عبور را وارد کن.");return;}
+ const {error}=await db.auth.signUp({email,password});
+ status(error ? error.message : "ثبت نام انجام شد. اگر تأیید ایمیل فعال است، ایمیلت را بررسی کن.");
+}
+
+async function signIn(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error){status(error.message);return;}
+ currentUser=data.user;
+ showLibrary();
+}
+
+async function signOut(){
+ await db.auth.signOut();
+ currentUser=null;
+ document.getElementById("authPanel").classList.remove("hidden");
+ document.getElementById("musicPanel").classList.add("hidden");
+ document.getElementById("libraryPanel").classList.add("hidden");
+ status("از حساب خارج شدی.");
+}
+
+function showLibrary(){
+ document.getElementById("authPanel").classList.add("hidden");
+ document.getElementById("musicPanel").classList.remove("hidden");
+ document.getElementById("libraryPanel").classList.remove("hidden");
+ loadMusic();
+}
+
+async function uploadMusic(){
+ const file=document.getElementById("musicFile").files[0];
+ if(!file){status("اول یک فایل موسیقی انتخاب کن.");return;}
+ if(!file.type.startsWith("audio/")){status("فایل انتخابی صوتی نیست.");return;}
+
+ status("در حال آپلود آهنگ...");
+ const path=currentUser.id+"/"+Date.now()+"-"+file.name;
+
+ const {error:uploadError}=await db.storage.from("music").upload(path,file);
+ if(uploadError){status("خطای آپلود: "+uploadError.message);return;}
+
+ const title=document.getElementById("musicTitle").value.trim()||file.name;
+ const artist=document.getElementById("musicArtist").value.trim()||"Unknown";
+
+ const {error:saveError}=await db.from("music_library").insert({
+  user_id:currentUser.id,
+  title:title,
+  artist:artist,
+  file_path:path
+ });
+
+ if(saveError){
+  status("فایل آپلود شد، اما ثبت اطلاعات خطا داد: "+saveError.message);
+  return;
+ }
+
+ document.getElementById("musicFile").value="";
+ document.getElementById("musicTitle").value="";
+ document.getElementById("musicArtist").value="";
+ status("آهنگ با موفقیت ذخیره شد.");
+ loadMusic();
+}
+
+async function loadMusic(){
+ const list=document.getElementById("musicList");
+ list.textContent="در حال بارگذاری...";
+
+ const {data,error}=await db.from("music_library")
+ .select("*").eq("user_id",currentUser.id)
+ .order("created_at",{ascending:false});
+
+ if(error){list.textContent="خطا: "+error.message;return;}
+ if(!data.length){list.textContent="هنوز آهنگی ذخیره نکرده‌ای.";return;}
+
+ list.innerHTML="";
+ for(const song of data){
+  const {data:urlData,error:urlError}=await db.storage
+  .from("music").createSignedUrl(song.file_path,3600);
+
+  const item=document.createElement("div");
+  item.className="song";
+
+  const name=document.createElement("strong");
+  name.textContent=song.title+" — "+song.artist;
+  item.appendChild(name);
+
+  if(!urlError && urlData){
+   const audio=document.createElement("audio");
+   audio.controls=true;
+   audio.src=urlData.signedUrl;
+   item.appendChild(audio);
+
+   const link=document.createElement("a");
+   link.href=urlData.signedUrl;
+   link.download=song.title+".mp3";
+   link.textContent="دانلود آهنگ";
+   item.appendChild(link);
+  }else{
+   const errorText=document.createElement("p");
+   errorText.textContent="خطا در دریافت فایل: "+urlError.message;
+   item.appendChild(errorText);
+  }
+  list.appendChild(item);
+ }
+}
+
+async function init(){
+ const {data}=await db.auth.getSession();
+ if(data.session){
+  currentUser=data.session.user;
+  showLibrary();
+ }
+}
+init();
+</script>
 </body>
 </html>
