@@ -1,0 +1,93 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MAJNON MUSIC</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #090b12;
+      color: #fff;
+      font-family: Tahoma, sans-serif;
+    }
+    header {
+      padding: 28px 18px;
+      text-align: center;
+      background: linear-gradient(135deg,#171b2d,#10111a);
+      border-bottom: 1px solid #292d40;
+    }
+    header h1 {
+      direction: ltr;
+      letter-spacing: 4px;
+      color: #b7a5ff;
+      margin: 0 0 10px;
+    }
+    header p { color: #a7a9b8; margin: 0; }
+    main { max-width: 700px; margin: 25px auto; padding: 15px; }
+    .panel {
+      background: #141725;
+      border: 1px solid #292e43;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    h2 { font-size: 18px; color: #c4b8ff; }
+    input, button {
+      width: 100%;
+      padding: 13px;
+      margin-top: 10px;
+      border-radius: 10px;
+      border: 1px solid #343951;
+      font-size: 14px;
+    }
+    input { background: #0c0f19; color: white; }
+    button {
+      background: #8d78e8;
+      color: white;
+      border: 0;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .song {
+      background: #0c101c;
+      padding: 14px;
+      margin-top: 12px;
+      border-radius: 12px;
+    }
+    .song audio { width: 100%; margin-top: 12px; }
+    .song a { color: #c4b8ff; display: inline-block; margin-top: 10px; }
+    footer { text-align: center; color: #777d91; padding: 25px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MAJNON MUSIC</h1>
+    <p>آرشیو شخصی موسیقی من</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>افزودن موسیقی</h2>
+      <p>برای ذخیره آنلاین، فایل موسیقی را انتخاب کن.</p>
+      <input id="musicFile" type="file" accept="audio/*">
+      <input id="musicTitle" type="text" placeholder="نام آهنگ">
+      <input id="musicArtist" type="text" placeholder="نام خواننده">
+      <button onclick="alert('اتصال Supabase در مرحله بعد فعال می‌شود.')">
+        افزودن به آرشیو
+      </button>
+    </section>
+
+    <section class="panel">
+      <h2>آرشیو موسیقی</h2>
+      <div id="musicList">
+        هنوز آهنگی اضافه نشده است.
+      </div>
+    </section>
+  </main>
+
+  <footer>MAJNON MUSIC © 2026</footer>
+</body>
+</html>
