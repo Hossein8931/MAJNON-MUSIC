@@ -57,7 +57,24 @@ a{color:#c5b7ff}
 
  <section class="panel hidden" id="adminPanel">
   <h2>پنل مدیریت کاربران</h2>
+
   <div id="pendingUsers">در حال بارگذاری...</div>
+
+  <hr>
+
+  <h3>آپلود آهنگ برای کاربران</h3>
+
+  <input type="file" id="adminMusicFile" accept="audio/*">
+
+  <input type="text" id="adminMusicTitle" placeholder="نام آهنگ">
+
+  <input type="text" id="adminMusicArtist" placeholder="نام خواننده">
+
+  <h3>انتخاب کاربران دریافت‌کننده</h3>
+
+  <div id="shareUsers">در حال بارگذاری کاربران...</div>
+
+  <button onclick="uploadSharedMusic()">آپلود و اشتراک‌گذاری آهنگ</button>
  </section>
 <p id="status"></p>
 </main>
@@ -133,9 +150,10 @@ async function signOut(){
  const adminPanel=document.getElementById("adminPanel");
  adminPanel.classList.toggle("hidden",currentUser.id !== ADMIN_ID);
 
- if(currentUser.id === ADMIN_ID){
+  if(currentUser.id === ADMIN_ID){
   loadPendingUsers();
- }
+  loadShareUsers();
+  }
 
  loadMusic();
  }
@@ -184,6 +202,120 @@ async function signOut(){
   box.appendChild(item);
  });
  }
+
+async function loadShareUsers(){
+ const box=document.getElementById("shareUsers");
+ box.textContent="در حال بارگذاری...";
+
+ const {data,error}=await db
+  .from("user_approvals")
+  .select("user_id,email")
+  .eq("approved",true);
+
+ if(error){
+  box.textContent="خطا: "+error.message;
+  return;
+ }
+
+ box.innerHTML="";
+
+ const users=(data||[]).filter(u=>u.user_id!==ADMIN_ID);
+
+ if(!users.length){
+  box.textContent="کاربر تأییدشده‌ای وجود ندارد.";
+  return;
+ }
+
+ users.forEach(user=>{
+  const label=document.createElement("label");
+  const check=document.createElement("input");
+
+  check.type="checkbox";
+  check.className="shareUserCheck";
+  check.value=user.user_id;
+
+  label.appendChild(check);
+  label.append(" "+user.email);
+
+  box.appendChild(label);
+  box.appendChild(document.createElement("br"));
+ });
+}
+async function uploadSharedMusic(){
+ if(currentUser.id!==ADMIN_ID){
+  status("فقط مدیر می‌تواند آهنگ اشتراک‌گذاری کند.");
+  return;
+ }
+
+ const file=document.getElementById("adminMusicFile").files[0];
+ const title=document.getElementById("adminMusicTitle").value.trim();
+ const artist=document.getElementById("adminMusicArtist").value.trim();
+
+ const selected=[...document.querySelectorAll(".shareUserCheck:checked")]
+  .map(x=>x.value);
+
+ if(!file || !title || !artist){
+  status("فایل، نام آهنگ و نام خواننده را وارد کن.");
+  return;
+ }
+
+ if(!selected.length){
+  status("حداقل یک کاربر انتخاب کن.");
+  return;
+ }
+
+ status("در حال آپلود آهنگ...");
+
+ const extension=file.name.split(".").pop();
+ const path=ADMIN_ID+"/"+Date.now()+"."+extension;
+
+ const {error:uploadError}=await db.storage
+  .from("music")
+  .upload(path,file);
+
+ if(uploadError){
+  status("خطای آپلود: "+uploadError.message);
+  return;
+ }
+
+ const {data:song,error:insertError}=await db
+  .from("music_library")
+  .insert({
+   user_id:ADMIN_ID,
+   title:title,
+   artist:artist,
+   file_path:path
+  })
+  .select("id")
+  .single();
+
+ if(insertError){
+  status("فایل آپلود شد، اما ثبت آهنگ خطا داشت: "+insertError.message);
+  return;
+ }
+
+ const accessRows=selected.map(userId=>({
+  music_id:song.id,
+  user_id:userId
+ }));
+
+ const {error:accessError}=await db
+  .from("music_access")
+  .insert(accessRows);
+
+ if(accessError){
+  status("آهنگ ثبت شد، اما اشتراک‌گذاری خطا داشت: "+accessError.message);
+  return;
+ }
+
+ status("آهنگ با موفقیت برای کاربران انتخاب‌شده ارسال شد.");
+
+ document.getElementById("adminMusicFile").value="";
+ document.getElementById("adminMusicTitle").value="";
+ document.getElementById("adminMusicArtist").value="";
+
+ loadMusic();
+}
 
 async function updateApproval(userId,approved){
  const {error}=await db
