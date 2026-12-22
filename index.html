@@ -55,6 +55,10 @@ a{color:#c5b7ff}
 <div id="musicList">در حال بارگذاری...</div>
 </section>
 
+ <section class="panel hidden" id="adminPanel">
+  <h2>پنل مدیریت کاربران</h2>
+  <div id="pendingUsers">در حال بارگذاری...</div>
+ </section>
 <p id="status"></p>
 </main>
 
@@ -64,7 +68,8 @@ const SUPABASE_KEY = "sb_publishable_azAdBKPdX0uzNH7gTis4uw_6oQhz4SZ";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let currentUser = null;
-
+const ADMIN_ID = "bad7c75c-4581-4db7-89c0-555162924beb";
+ 
 function status(message){
  document.getElementById("status").textContent=message;
 }
@@ -77,14 +82,39 @@ async function signUp(){
  status(error ? error.message : "ثبت نام انجام شد. اگر تأیید ایمیل فعال است، ایمیلت را بررسی کن.");
 }
 
-async function signIn(){
+ async function signIn(){
  const email=document.getElementById("email").value.trim();
  const password=document.getElementById("password").value;
+
  const {data,error}=await db.auth.signInWithPassword({email,password});
  if(error){status(error.message);return;}
+
  currentUser=data.user;
+
+ const {data:approval,error:approvalError}=await db
+  .from("user_approvals")
+  .select("approved,rejected")
+  .eq("user_id",currentUser.id)
+  .maybeSingle();
+
+ if(approvalError){
+  await db.auth.signOut();
+  currentUser=null;
+  status("خطا در بررسی تأیید حساب: "+approvalError.message);
+  return;
+ }
+
+ if(!approval || !approval.approved){
+  await db.auth.signOut();
+  currentUser=null;
+  status(approval?.rejected
+   ? "درخواست ثبت‌نام شما رد شده است."
+   : "حساب شما هنوز توسط مدیر تأیید نشده است.");
+  return;
+ }
+
  showLibrary();
-}
+ }
 
 async function signOut(){
  await db.auth.signOut();
@@ -95,13 +125,84 @@ async function signOut(){
  status("از حساب خارج شدی.");
 }
 
-function showLibrary(){
+ function showLibrary(){
  document.getElementById("authPanel").classList.add("hidden");
  document.getElementById("musicPanel").classList.remove("hidden");
  document.getElementById("libraryPanel").classList.remove("hidden");
- loadMusic();
-}
 
+ const adminPanel=document.getElementById("adminPanel");
+ adminPanel.classList.toggle("hidden",currentUser.id !== ADMIN_ID);
+
+ if(currentUser.id === ADMIN_ID){
+  loadPendingUsers();
+ }
+
+ loadMusic();
+ }
+
+ async function loadPendingUsers(){
+ const box=document.getElementById("pendingUsers");
+ box.textContent="در حال بارگذاری...";
+
+ const {data,error}=await db
+  .from("user_approvals")
+  .select("user_id,email,created_at")
+  .eq("approved",false)
+  .eq("rejected",false)
+  .order("created_at",{ascending:false});
+
+ if(error){
+  box.textContent="خطا: "+error.message;
+  return;
+ }
+
+ box.innerHTML="";
+
+ if(!data.length){
+  box.textContent="درخواست جدیدی وجود ندارد.";
+  return;
+ }
+
+ data.forEach(user=>{
+  const item=document.createElement("div");
+  item.className="song";
+
+  const email=document.createElement("p");
+  email.textContent=user.email;
+  item.appendChild(email);
+
+  const approve=document.createElement("button");
+  approve.textContent="تأیید کاربر";
+  approve.onclick=()=>updateApproval(user.user_id,true);
+  item.appendChild(approve);
+
+  const reject=document.createElement("button");
+  reject.textContent="رد درخواست";
+  reject.onclick=()=>updateApproval(user.user_id,false);
+  item.appendChild(reject);
+
+  box.appendChild(item);
+ });
+ }
+
+async function updateApproval(userId,approved){
+ const {error}=await db
+  .from("user_approvals")
+  .update({
+   approved:approved,
+   rejected:!approved
+  })
+  .eq("user_id",userId);
+
+ if(error){
+  status("خطا: "+error.message);
+  return;
+ }
+
+ status(approved ? "کاربر تأیید شد." : "درخواست رد شد.");
+ loadPendingUsers();
+}
+ 
 async function uploadMusic(){
  const file=document.getElementById("musicFile").files[0];
  if(!file){status("اول یک فایل موسیقی انتخاب کن.");return;}
@@ -181,11 +282,27 @@ async function loadMusic(){
 
 async function init(){
  const {data}=await db.auth.getSession();
+
  if(data.session){
   currentUser=data.session.user;
+
+  const {data:approval,error}=await db
+   .from("user_approvals")
+   .select("approved")
+   .eq("user_id",currentUser.id)
+   .maybeSingle();
+
+  if(error || !approval || !approval.approved){
+   await db.auth.signOut();
+   currentUser=null;
+   status("حساب شما هنوز توسط مدیر تأیید نشده است.");
+   return;
+  }
+
   showLibrary();
  }
 }
+ 
 init();
 </script>
 </body>
